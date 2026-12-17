@@ -1,0 +1,8 @@
+target/
+node_modules/
+src-tauri/gen/
+src-tauri/target/
+FORGE_TASK.md
+.forge/
+*.jks
+*.log

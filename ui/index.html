@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Stashflow</title>
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="ad" data-ad-slot="banner_top" hidden></div>
+  <header class="topbar">
+    <div class="brand"><span class="logo-mark">◆</span>Stashflow</div>
+    <span class="muted small">Instant automated local file organization</span>
+    <span class="spacer"></span>
+    <button id="ai-setup" type="button" class="btn btn-ghost" title="Optional AI features with your own free key">AI setup</button>
+  </header>
+  <main class="container stack" id="app">
+    <!-- Rule-Based Routing -->
+    <section class="card stack" id="rule-editor">
+      <h2>Rule-Based Routing</h2>
+      <div class="field"><label for="rule-ext">Extension</label><input id="rule-ext" class="input" type="text"></div>
+      <div class="field"><label for="rule-max">Max size (bytes)</label><input id="rule-max" class="input" type="number"></div>
+      <div class="field"><label for="rule-target">Target folder</label><input id="rule-target" class="input" type="text"></div>
+      <div class="row"><button id="add-rule" class="btn btn-primary">Add Rule</button></div>
+      <div class="list" id="rules-list">
+        <div class="empty">No sorting rules added yet. <br>Add a rule to organize files by extension, size, or folder destination.</div>
+      </div>
+      <div class="row">
+        <button id="sort-selected" class="btn btn-primary">Sort Selected File</button>
+        <input type="file" id="file-input" multiple accept=".txt,.jpg,.png,.doc,.pdf">
+        <button id="go" class="btn btn-primary" style="display:none;">Go</button>
+      </div>
+      <div class="dropzone" id="dropzone">
+        <div>Drag & drop a file here, or <b>Browse</b></div>
+      </div>
+      <div class="muted small">Files matching a rule are moved to the target folder.</div>
+    </section>
+
+    <!-- Duplicate Finder -->
+    <section class="card stack" id="duplicate-finder">
+      <h2>Duplicate Finder</h2>
+      <div class="field"><label for="dup-dir">Directory</label><input id="dup-dir" class="input" type="text"></div>
+      <div class="row"><button id="scan-dups" class="btn btn-primary">Scan Directory</button></div>
+      <div class="list" id="dups-list">
+        <div class="empty">No duplicate files found. <br>Scan a directory to identify and remove duplicates.</div>
+      </div>
+    </section>
+
+    <!-- Recent Logs -->
+    <section class="card stack" id="recent-logs">
+      <h2>Recent Logs</h2>
+      <pre id="logs-output" class="result" aria-live="polite"></pre>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="ad" data-ad-slot="banner_bottom" hidden></div>
+    <small class="muted">Private by design: works offline, no tracking.</small>
+  </footer>
+  <script src="ads.js" defer></script>
+  <script src="byok.js" defer></script>
+  <script src="kit.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

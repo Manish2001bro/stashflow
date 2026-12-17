@@ -1,0 +1,2 @@
+/* Product-specific styles only. Reuse design.css classes first. */
+.result{white-space:pre-wrap;word-break:break-word;font:14px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:56px}

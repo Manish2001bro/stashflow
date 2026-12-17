@@ -1,0 +1,15 @@
+{
+  "_readme": "CENTRAL AD CONFIG. Ads ship OFF. To monetize: set enabled=true, pick a provider, fill its values, enable the slots you want. No code changes needed. providers: none | house | custom_html | adsense. Any slot may override with its own \"provider\".",
+  "enabled": false,
+  "provider": "none",
+  "providers": {
+    "house": { "text": "", "url": "" },
+    "custom_html": { "snippet": "" },
+    "adsense": { "client_id": "" }
+  },
+  "slots": {
+    "banner_top": { "enabled": false, "unit_id": "" },
+    "banner_bottom": { "enabled": false, "unit_id": "" },
+    "interstitial": { "enabled": false, "unit_id": "", "every_n_actions": 6 }
+  }
+}

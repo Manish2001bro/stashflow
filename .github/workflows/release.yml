@@ -1,0 +1,145 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        required: true
+        default: "v0.1.0"
+      platforms:
+        description: "Comma list of: windows,linux,macos,android"
+        required: false
+        default: "windows,linux,android"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: contains(inputs.platforms || 'windows,linux,macos,android', 'windows')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tauriScript: npx --yes @tauri-apps/cli@2
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: "Stashflow ${{ inputs.tag || github.ref_name }}"
+          releaseBody: "Free and open source. Download the file for your system below. Step-by-step help: INSTALL.md in the repository."
+          releaseDraft: false
+          prerelease: false
+
+  linux:
+    if: contains(inputs.platforms || 'windows,linux,macos,android', 'linux')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tauriScript: npx --yes @tauri-apps/cli@2
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: "Stashflow ${{ inputs.tag || github.ref_name }}"
+          releaseBody: "Free and open source. Download the file for your system below. Step-by-step help: INSTALL.md in the repository."
+          releaseDraft: false
+          prerelease: false
+
+  macos:
+    if: contains(inputs.platforms || 'windows,linux,macos,android', 'macos')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tauriScript: npx --yes @tauri-apps/cli@2
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: "Stashflow ${{ inputs.tag || github.ref_name }}"
+          releaseBody: "Free and open source. Download the file for your system below. Step-by-step help: INSTALL.md in the repository."
+          releaseDraft: false
+          prerelease: false
+          args: --target universal-apple-darwin
+
+  android:
+    needs: [windows, linux, macos]
+    # runs even when the desktop jobs were skipped; a flaky mobile build never blocks desktop releases
+    if: ${{ !cancelled() && contains(inputs.platforms || 'windows,linux,macos,android', 'android') }}
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build APK
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          npx --yes @tauri-apps/cli@2 android init
+          npx --yes @tauri-apps/cli@2 android build --apk
+      - name: Sign and upload APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find src-tauri/gen/android -name "*release-unsigned.apk" | head -n1)
+          test -n "$APK"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          if [ -n "${KS_B64:-}" ]; then
+            echo "$KS_B64" | base64 -d > release.jks
+            PASS="$KS_PASS"; ALIAS="${KS_ALIAS:-forge}"
+          else
+            PASS="forge-$(date +%s)"; ALIAS="forge"
+            keytool -genkeypair -keystore release.jks -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 36500 \
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=Forge Factory, O=Forge, C=US"
+          fi
+          "$BT/zipalign" -p -f 4 "$APK" aligned.apk
+          OUT="stashflow-${TAG}-android.apk"
+          "$BT/apksigner" sign --ks release.jks --ks-key-alias "$ALIAS" --ks-pass "pass:$PASS" --out "$OUT" aligned.apk
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Stashflow $TAG" --notes "Free and open source. See INSTALL.md." --target "${{ github.sha }}"
+          gh release upload "$TAG" "$OUT" --clobber
